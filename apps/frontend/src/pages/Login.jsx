@@ -34,24 +34,44 @@ export default function Login() {
   };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-stone-50 dark:bg-stone-950 px-4 py-12">
-      <div className="absolute top-4 right-4">
+    <div className="app-bg relative flex min-h-screen items-center justify-center px-4 py-12 text-slate-900 dark:text-slate-100">
+      {/* Decorative background blobs */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="animate-blob absolute -left-32 -top-20 h-96 w-96 rounded-full bg-indigo-400/25 blur-3xl dark:bg-indigo-600/25" />
+        <div className="animate-blob animation-delay-2000 absolute -right-32 bottom-0 h-96 w-96 rounded-full bg-violet-400/25 blur-3xl dark:bg-violet-600/25" />
+      </div>
+
+      <div className="absolute top-4 right-4 z-10">
         <ThemeToggle />
       </div>
 
-      <div className="w-full max-w-sm">
+      <div className="animate-fade-up relative z-10 w-full max-w-sm">
+        {/* Brand */}
+        <div className="mb-6 flex flex-col items-center">
+          <div className="brand-gradient flex h-14 w-14 items-center justify-center rounded-2xl shadow-lg shadow-indigo-500/40">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7">
+              <path d="M22 2 11 13" />
+              <path d="M22 2 15 22l-4-9-9-4 20-7Z" />
+            </svg>
+          </div>
+          <h1 className="mt-4 text-2xl font-extrabold tracking-tight">
+            Welcome back
+          </h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Sign in to continue to TestPilot
+          </p>
+        </div>
+
         {/* Card */}
         <form
           onSubmit={handleSubmit}
-          className="rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 shadow-sm"
-          style={{ padding: "2rem" }}
+          className="rounded-3xl border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-slate-900/60 glass p-8 shadow-xl shadow-slate-900/5 dark:shadow-black/30"
         >
           {/* Email */}
-          <div style={{ marginBottom: "1rem" }}>
+          <div className="mb-4">
             <label
               htmlFor="email"
-              className="block text-sm font-medium text-stone-700 dark:text-stone-300"
-              style={{ marginBottom: "6px" }}
+              className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200"
             >
               Email
             </label>
@@ -59,29 +79,25 @@ export default function Login() {
               id="email"
               type="email"
               name="email"
-              placeholder="email"
+              placeholder="you@example.com"
               value={form.email}
               onChange={handleChange}
-              className="w-full rounded-lg border border-stone-300 dark:border-stone-600 bg-white dark:bg-stone-900 text-sm text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500 outline-none transition-colors focus:border-stone-500 dark:focus:border-stone-400 focus:ring-2 focus:ring-stone-500/20 dark:focus:ring-stone-400/20"
-              style={{ padding: "10px 12px", width: "100%", boxSizing: "border-box" }}
+              className="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-950/50 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none transition-all focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25"
             />
           </div>
 
           {/* Password */}
-          <div style={{ marginBottom: "1.5rem" }}>
-            <div
-              className="flex items-center justify-between"
-              style={{ marginBottom: "6px" }}
-            >
+          <div className="mb-6">
+            <div className="mb-1.5 flex items-center justify-between">
               <label
                 htmlFor="password"
-                className="block text-sm font-medium text-stone-700 dark:text-stone-300"
+                className="block text-sm font-semibold text-slate-700 dark:text-slate-200"
               >
                 Password
               </label>
               <a
                 href="#"
-                className="text-sm font-medium text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100"
+                className="text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 hover:underline"
               >
                 Forgot password?
               </a>
@@ -93,29 +109,24 @@ export default function Login() {
               placeholder="••••••••"
               value={form.password}
               onChange={handleChange}
-              className="w-full rounded-lg border border-stone-300 dark:border-stone-600 bg-white dark:bg-stone-900 text-sm text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500 outline-none transition-colors focus:border-stone-500 dark:focus:border-stone-400 focus:ring-2 focus:ring-stone-500/20 dark:focus:ring-stone-400/20"
-              style={{ padding: "10px 12px", width: "100%", boxSizing: "border-box" }}
+              className="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-950/50 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none transition-all focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25"
             />
           </div>
 
           {/* Submit */}
           <button
             type="submit"
-            className="w-full rounded-lg bg-stone-900 dark:bg-stone-100 text-sm font-semibold text-white dark:text-stone-900 transition-colors hover:bg-stone-800 dark:hover:bg-stone-200"
-            style={{ padding: "10px 0" }}
+            className="btn-gradient w-full rounded-xl py-2.5 text-sm font-bold text-white"
           >
             Sign in
           </button>
 
           {/* Register link */}
-          <p
-            className="text-center text-sm text-stone-500 dark:text-stone-400"
-            style={{ marginTop: "1.5rem" }}
-          >
+          <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
             Don&apos;t have an account?{" "}
             <Link
               to="/register"
-              className="font-semibold text-stone-900 dark:text-stone-100 hover:underline"
+              className="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
             >
               Register
             </Link>

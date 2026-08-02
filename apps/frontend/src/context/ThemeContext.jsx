@@ -57,7 +57,7 @@ export function ThemeToggle({ className = "" }) {
       type="button"
       onClick={toggleTheme}
       aria-label="Toggle dark mode"
-      className={`flex items-center justify-center rounded-full border border-stone-300 dark:border-stone-600 bg-white dark:bg-stone-800 p-2 text-stone-700 dark:text-stone-200 transition-colors hover:bg-stone-100 dark:hover:bg-stone-700 ${className}`}
+      className={`flex items-center justify-center rounded-xl border border-slate-200 dark:border-white/10 bg-white/60 dark:bg-white/5 p-2 text-amber-500 dark:text-indigo-300 transition-all hover:bg-slate-100 dark:hover:bg-white/10 hover:scale-105 ${className}`}
     >
       {theme === "dark" ? (
         // හිරු
