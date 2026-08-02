@@ -15,6 +15,7 @@ class TestResult(BaseModel):
     name: str
     outcome: str
     message: str = ""
+    details: Optional[str] = None   # raw traceback, shown collapsed in the report
 
 
 class RunSummary(BaseModel):

@@ -5,6 +5,7 @@ the RunTestsResponse the API returns. Persistence to Supabase is intentionally
 left as a follow-up (see persist_report) so this stays independent of the DB.
 """
 
+import re
 import uuid
 import html
 from datetime import datetime
@@ -29,6 +30,128 @@ def _short_message(message: str, limit: int = 500) -> str:
     return message
 
 
+# --- Turning raw pytest/Playwright tracebacks into plain-English summaries ---
+#
+# pytest prefixes every line of the printed exception with "E " (e.g.
+# "E       AssertionError: ..."). We pull those lines out, then pattern-match
+# the common Playwright failure shapes (timeouts, visibility, text/title
+# mismatches, strict-mode violations, etc.) into a one- or two-sentence
+# explanation a non-engineer can read. The original traceback is preserved
+# separately (as `details`) for anyone who wants the technical version.
+
+_TIMEOUT_RE = re.compile(r"(Locator|Page)\.(\w+):\s*Timeout (\d+)ms exceeded")
+_LOCATOR_RE = re.compile(r'locator\("([^"]+)"\)')
+_STRICT_RE = re.compile(r"strict mode violation.*resolved to (\d+) elements")
+_TEXT_RE = re.compile(r"expected to have text[^'\"]*['\"](.*?)['\"]")
+_TITLE_RE = re.compile(r"title expected to be ['\"](.*?)['\"]", re.IGNORECASE)
+_ACTUAL_RE = re.compile(r"Actual value:\s*(.+)")
+_MODULE_RE = re.compile(r"ModuleNotFoundError: No module named '([^']+)'")
+_SYNTAX_RE = re.compile(r"SyntaxError: (.+)")
+_NAME_RE = re.compile(r"NameError: (.+)")
+_CONN_RE = re.compile(r"ERR_CONNECTION_REFUSED|net::ERR_|ERR_NAME_NOT_RESOLVED")
+
+
+def _extract_exception_text(raw: str) -> str:
+    """Join pytest's 'E ...' lines (the printed exception) into one block."""
+    lines = []
+    for line in raw.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("E "):
+            lines.append(stripped[2:].strip())
+        elif stripped == "E":
+            continue
+    return "\n".join(lines).strip()
+
+
+def _humanize(raw: str) -> str:
+    """Best-effort plain-English summary of a failure. Falls back gracefully."""
+    if not raw:
+        return "Test failed."
+
+    e_text = _extract_exception_text(raw) or raw
+    locator_match = _LOCATOR_RE.search(e_text) or _LOCATOR_RE.search(raw)
+    locator = locator_match.group(1) if locator_match else None
+    elem = f'"{locator}"' if locator else "The element"
+
+    if m := _TIMEOUT_RE.search(e_text):
+        target, action, ms = m.group(1), m.group(2), int(m.group(3))
+        seconds = ms / 1000
+        if target == "Page" and action == "goto":
+            return (
+                f"The page took longer than {seconds:.0f}s to load and the test gave up. "
+                "The site may be down, slow, or the URL may be wrong."
+            )
+        return (
+            f"The test waited {seconds:.0f}s for {elem} to be ready ({action}) but it never appeared. "
+            "It may not exist on the page, or the page changed."
+        )
+
+    if m := _STRICT_RE.search(e_text):
+        return (
+            f"The test expected exactly one {elem}, but found {m.group(1)} matching elements on the page. "
+            "The page markup may have duplicate elements, or the selector needs to be more specific."
+        )
+
+    if m := _TEXT_RE.search(e_text):
+        expected = m.group(1)
+        actual_m = _ACTUAL_RE.search(raw)
+        actual = actual_m.group(1).strip() if actual_m else None
+        if actual:
+            return f'{elem} text didn\'t match. Expected "{expected}", but the page showed "{actual}".'
+        return f'{elem} text didn\'t match the expected value "{expected}".'
+
+    if m := _TITLE_RE.search(e_text):
+        expected = m.group(1)
+        actual_m = _ACTUAL_RE.search(raw)
+        actual = actual_m.group(1).strip() if actual_m else None
+        if actual:
+            return f'The page title didn\'t match. Expected "{expected}", but got "{actual}".'
+        return f'The page title didn\'t match the expected value "{expected}".'
+
+    if "expected to be visible" in e_text:
+        return f"{elem} was not visible on the page — it may not exist, or is hidden."
+
+    if "expected to be hidden" in e_text:
+        return f"{elem} was expected to be hidden, but it was visible."
+
+    if "expected to be enabled" in e_text:
+        return f"{elem} was expected to be clickable, but it was disabled."
+
+    if "expected to be checked" in e_text:
+        return f"{elem} was expected to be checked, but it wasn't."
+
+    if m := _MODULE_RE.search(e_text):
+        return f"The generated test script tried to use a Python package that isn't installed: '{m.group(1)}'."
+
+    if m := _SYNTAX_RE.search(e_text):
+        return f"The generated test script had a syntax error: {m.group(1)}"
+
+    if m := _NAME_RE.search(e_text):
+        return f"The generated test script referenced something that doesn't exist: {m.group(1)}"
+
+    if _CONN_RE.search(e_text):
+        return "Could not connect to the page — the site may be down, unreachable, or the URL is incorrect."
+
+    # Fallback: first non-empty line, with the raw "SomeError:" prefix trimmed.
+    first_line = next((l for l in e_text.splitlines() if l.strip()), "").strip()
+    first_line = re.sub(r"^\w*Error:\s*", "", first_line)
+    if first_line:
+        return first_line[:220]
+    return "The test failed — see the technical details below."
+
+
+def _clean_traceback(raw: str, limit: int = 3000) -> str:
+    """Strip noisy temp-dir absolute paths from a traceback and cap its size."""
+    if not raw:
+        return ""
+    raw = re.sub(r"[A-Za-z]:\\[^\s:]*?testpilot_[^\s\\]+\\", "", raw)
+    raw = re.sub(r"/tmp/testpilot_[^/\s]+/", "", raw)
+    raw = raw.strip()
+    if len(raw) > limit:
+        raw = raw[:limit] + " …"
+    return raw
+
+
 def build_run_response(url: str, run_result: dict) -> RunTestsResponse:
     report_id = str(uuid.uuid4())
 
@@ -38,25 +161,36 @@ def build_run_response(url: str, run_result: dict) -> RunTestsResponse:
     tests = []
     for test in run_result.get("tests", []):
         outcome = test.get("outcome", "unknown")
+        raw_message = test.get("message", "")
+        friendly = _humanize(raw_message) if raw_message else ""
+        details = _clean_traceback(raw_message) if raw_message else None
+
         tests.append(TestResult(
             name=test.get("name", ""),
             outcome=outcome,
-            message=_short_message(test.get("message", "")),
+            message=friendly,
+            details=details,
         ))
         if outcome in ("failed", "error"):
             issues.append(Issue(
                 title=test.get("name", "Unnamed test"),
                 severity=_SEVERITY.get(outcome, "medium"),
-                description=_short_message(test.get("message", "")) or "Test failed.",
+                description=friendly or "Test failed.",
+                details=details,
             ))
 
     # If the whole run failed to execute (syntax/import/timeout), surface that as
     # a single high-severity issue so the caller isn't left with an empty report.
     if run_result["status"] != "completed" and not issues:
+        raw_stderr = run_result.get("stderr", "")
         issues.append(Issue(
-            title=f"Test suite did not run ({run_result['status']})",
+            title={
+                "timeout": "The test run took too long and was stopped",
+                "error": "The tests could not be run",
+            }.get(run_result["status"], "The tests could not be run"),
             severity="high",
-            description=_short_message(run_result.get("stderr", "")) or "The generated test script could not be executed.",
+            description=_humanize(raw_stderr) if raw_stderr else "The generated test script could not be executed.",
+            details=_clean_traceback(raw_stderr) if raw_stderr else None,
         ))
 
     return RunTestsResponse(
@@ -101,13 +235,21 @@ def render_report_html(report: RunTestsResponse, generated_script: str = "") -> 
     generated_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     s = report.summary
 
+    def _details_toggle(details: str | None) -> str:
+        if not details:
+            return ""
+        return (
+            '<details class="tech"><summary>Show technical details</summary>'
+            f'<pre>{e(details)}</pre></details>'
+        )
+
     # --- test rows ---
     test_rows = ""
     for t in report.tests:
         bg, fg = _OUTCOME_BADGE.get(t.outcome, ("#f1f5f9", "#475569"))
         msg = f'<div class="msg">{e(t.message)}</div>' if t.message else ""
         test_rows += (
-            f'<tr><td class="name">{e(t.name)}{msg}</td>'
+            f'<tr><td class="name">{e(t.name)}{msg}{_details_toggle(t.details)}</td>'
             f'<td><span class="badge" style="background:{bg};color:{fg}">{e(t.outcome)}</span></td></tr>'
         )
     if not test_rows:
@@ -120,7 +262,8 @@ def render_report_html(report: RunTestsResponse, generated_script: str = "") -> 
             issue_items += (
                 f'<li><span class="sev sev-{e(i.severity)}">{e(i.severity)}</span>'
                 f'<strong>{e(i.title)}</strong>'
-                + (f'<pre class="desc">{e(i.description)}</pre>' if i.description else "")
+                + (f'<p class="desc">{e(i.description)}</p>' if i.description else "")
+                + _details_toggle(i.details)
                 + "</li>"
             )
         issues_html = f'<ul class="issues">{issue_items}</ul>'
@@ -161,8 +304,7 @@ def render_report_html(report: RunTestsResponse, generated_script: str = "") -> 
   td {{ padding:12px 16px; border-top:1px solid #f1f5f9; vertical-align:top; }}
   tr:first-child td {{ border-top:none; }}
   .name {{ font-weight:600; font-size:14px; }}
-  .msg {{ font-weight:400; font-size:12px; color:#64748b; white-space:pre-wrap; margin-top:6px;
-          font-family:ui-monospace, Menlo, Consolas, monospace; }}
+  .msg {{ font-weight:400; font-size:13px; color:#475569; line-height:1.5; margin-top:4px; }}
   .badge {{ padding:3px 10px; border-radius:999px; font-size:12px; font-weight:700; }}
   .issues {{ list-style:none; padding:0; margin:0; }}
   .issues li {{ background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:14px 16px; margin-bottom:10px; }}
@@ -171,8 +313,13 @@ def render_report_html(report: RunTestsResponse, generated_script: str = "") -> 
   .sev-high {{ background:#fee2e2; color:#991b1b; }}
   .sev-medium {{ background:#fef3c7; color:#92400e; }}
   .sev-low {{ background:#f1f5f9; color:#475569; }}
-  .desc {{ white-space:pre-wrap; font-size:12px; color:#64748b; margin:8px 0 0;
-           font-family:ui-monospace, Menlo, Consolas, monospace; background:#f8fafc; padding:10px; border-radius:8px; }}
+  .desc {{ font-size:13px; color:#334155; line-height:1.5; margin:8px 0 0; }}
+  .tech {{ margin-top:8px; }}
+  .tech summary {{ cursor:pointer; font-size:12px; font-weight:600; color:#94a3b8; }}
+  .tech summary:hover {{ color:#64748b; }}
+  .tech pre {{ white-space:pre-wrap; font-size:11.5px; color:#64748b; overflow:auto; margin:8px 0 0;
+               font-family:ui-monospace, Menlo, Consolas, monospace; background:#f8fafc;
+               padding:10px; border-radius:8px; border:1px solid #f1f5f9; }}
   .ok {{ color:#16a34a; font-weight:600; }}
   .muted {{ color:#94a3b8; text-align:center; }}
   details.script {{ margin-top:28px; background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:14px 16px; }}
