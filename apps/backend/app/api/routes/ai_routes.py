@@ -7,6 +7,7 @@ from app.schemas.ai_schema import AIRequest
 from app.services.llm_service import generate_ai_response, InputTooLargeError, EmptyScriptError
 from app.automation.playwright_runner import run_test_script
 from app.services.report_service import build_run_response, render_report_html, persist_report
+from app.services.gru_data_service import save_gru_sample
 
 router = APIRouter()
 
@@ -35,6 +36,7 @@ async def generate(request: AIRequest):
 
     report = build_run_response(request.url, result)
     persist_report(report)
+    save_gru_sample(request.html, report)
 
     report_html = render_report_html(report, generated_script=script)
 
