@@ -1,0 +1,24 @@
+{
+  "report_id": "0f479884-14c4-49dc-b210-93d760c7c3b6",
+  "url": "https://example.com",
+  "status": "completed",
+  "score": 100,
+  "summary": {
+    "total": 1,
+    "passed": 1,
+    "failed": 0,
+    "error": 0,
+    "skipped": 0
+  },
+  "issues": [],
+  "tests": [
+    {
+      "name": "test_ok[chromium]",
+      "outcome": "passed",
+      "message": "",
+      "details": null
+    }
+  ],
+  "generated_script": "from playwright.sync_api import Page, expect\ndef test_ok(page: Page, base_url):\n    page.goto(base_url)\n    expect(page.locator(\"h1\")).to_be_visible()\n",
+  "logs": ".                                                                        [100%]\n1 passed in 18.59s"
+}
