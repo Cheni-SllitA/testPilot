@@ -1,0 +1,213 @@
+@startuml TestPilot_Class
+' ============================================================
+' TestPilot - Class Diagram
+' ============================================================
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam ArrowColor #2E5496
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #EAF0FA
+  BorderColor #2E5496
+  FontColor #1F3864
+}
+skinparam package {
+  BackgroundColor #F7F9FC
+  BorderColor #9DB2D0
+}
+
+title TestPilot - Class Diagram
+
+package "Schemas (Pydantic BaseModel)" {
+
+  class AIRequest {
+    + prompt : str
+    + url : str
+    + title : str
+    + html : str
+  }
+
+  class RegisterUser {
+    + name : str
+    + email : EmailStr
+    + password : str
+  }
+
+  class LoginUser {
+    + email : EmailStr
+    + password : str
+  }
+
+  class Issue {
+    + title : str
+    + severity : str
+    + description : str
+    + details : Optional[str]
+  }
+
+  class TestResult {
+    + name : str
+    + outcome : str
+    + message : str
+    + details : Optional[str]
+  }
+
+  class RunSummary {
+    + total : int
+    + passed : int
+    + failed : int
+    + error : int
+    + skipped : int
+  }
+
+  class RunTestsResponse {
+    + report_id : str
+    + url : str
+    + status : str
+    + score : int
+    + generated_script : str
+    + logs : Optional[str]
+  }
+}
+
+package "Services" {
+
+  class LLMService <<module: llm_service>> {
+    - SYSTEM_PROMPT : str
+    - MAX_HTML_CHARS : int = 5000
+    - MAX_COMPLETION_TOKENS : int = 2200
+    + clean_html(html) : str
+    + strip_code_fences(text) : str
+    + generate_ai_response(prompt, title, html) : str
+  }
+
+  class InputTooLargeError <<Exception>>
+  class EmptyScriptError <<Exception>>
+
+  class ReportService <<module: report_service>> {
+    - _SEVERITY : dict
+    + build_run_response(url, run_result) : RunTestsResponse
+    + render_report_html(report, script) : str
+    + persist_report(response) : None
+    - _humanize(raw) : str
+    - _clean_traceback(raw, limit) : str
+    - _score_color(score) : str
+  }
+
+  class GruDataService <<module: gru_data_service>> {
+    - WEBPAGES_DIR : Path
+    - RESULTS_DIR : Path
+    + save_gru_sample(html, report) : None
+  }
+
+  class AuthService <<module: auth_service>> {
+    + register(user : RegisterUser)
+    + login(user : LoginUser)
+  }
+
+  class DatabaseService <<module: database_service>> {
+    + supabase : Client
+  }
+}
+
+package "Automation" {
+  class PlaywrightRunner <<module: playwright_runner>> {
+    - RUN_TIMEOUT_SECONDS : int = 120
+    - _SECRET_KEY_PATTERN : Pattern
+    + run_test_script(script, base_url) : dict
+    - _scrubbed_env() : dict
+    - _parse_report(report_file, proc) : dict
+    - _clean_nodeid(nodeid) : str
+  }
+}
+
+package "GRU Model (apps/GRU)" {
+
+  class GRUScorePredictor <<nn.Module>> {
+    - embedding : nn.Embedding
+    - gru : nn.GRU
+    - dropout : nn.Dropout
+    - fc : nn.Linear
+    + __init__(vocab_size, embed_dim=64,\n  hidden_dim=128, num_layers=1, dropout=0.2)
+    + forward(token_ids, lengths) : Tensor
+  }
+
+  class Vocab {
+    + token_to_idx : dict
+    + idx_to_token : dict
+    + __len__() : int
+    + encode(tokens) : list[int]
+    + {static} build(token_lists) : Vocab
+    + to_json() : dict
+    + {static} from_json(data) : Vocab
+  }
+
+  class WebpageScoreDataset <<Dataset>> {
+    + samples : list
+    + __len__() : int
+    + __getitem__(idx) : tuple
+  }
+
+  class DatasetModule <<module: dataset>> {
+    - MAX_TOKENS : int = 800
+    - MAX_VOCAB_SIZE : int = 6000
+    - MIN_TOKEN_FREQ : int = 2
+    + tokenize_html(html) : list[str]
+    + load_pairs() : list[tuple]
+    + collate_batch(batch) : tuple
+  }
+
+  class TrainModule <<module: train>> {
+    - MIN_SAMPLES : int = 4
+    + set_seed(seed)
+    + train(args) : None
+  }
+
+  class PredictModule <<module: predict>> {
+    + load_model() : tuple
+    + predict_score(html, model, vocab) : float
+  }
+}
+
+package "API Routes" {
+  class AIRoutes <<module: ai_routes>> {
+    + generate(request : AIRequest) : Response
+  }
+}
+
+' ---------- Relationships ----------
+RunTestsResponse *-- RunSummary : summary
+RunTestsResponse *-- "0..*" Issue : issues
+RunTestsResponse *-- "0..*" TestResult : tests
+
+AIRoutes ..> AIRequest : consumes
+AIRoutes ..> LLMService : uses
+AIRoutes ..> PlaywrightRunner : uses
+AIRoutes ..> ReportService : uses
+AIRoutes ..> GruDataService : uses
+AIRoutes ..> RunTestsResponse : returns
+
+LLMService ..> InputTooLargeError : raises
+LLMService ..> EmptyScriptError : raises
+
+ReportService ..> Issue : creates
+ReportService ..> TestResult : creates
+ReportService ..> RunSummary : creates
+
+GruDataService ..> RunTestsResponse : reads
+
+AuthService ..> RegisterUser
+AuthService ..> LoginUser
+AuthService --> DatabaseService : uses
+
+WebpageScoreDataset --> Vocab : encodes with
+DatasetModule ..> Vocab : builds
+DatasetModule ..> WebpageScoreDataset : builds
+TrainModule --> GRUScorePredictor : trains
+TrainModule --> DatasetModule : uses
+PredictModule --> GRUScorePredictor : loads
+PredictModule --> Vocab : loads
+
+GruDataService ..> DatasetModule : writes files\nconsumed by
+
+@enduml

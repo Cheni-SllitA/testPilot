@@ -1,0 +1,35 @@
+# TestPilot backend (FastAPI) dependencies
+#
+# Install with:   pip install -r requirements.txt
+#
+# Only DIRECT dependencies are listed; pip resolves the rest. Versions are the
+# ones the project was developed and tested against.
+#
+# NOTE: the GRU model's dependencies are separate - see apps/GRU/requirements.txt.
+# Do not add torch here; the backend never imports it.
+
+# --- Web framework ---
+fastapi==0.139.0
+uvicorn==0.51.0
+pydantic[email]==2.13.4
+python-multipart==0.0.32
+
+# --- Configuration ---
+python-dotenv==1.2.2
+
+# --- Auth and database ---
+supabase==2.31.0
+bcrypt==5.0.0
+passlib==1.7.4
+python-jose==3.5.0
+
+# --- LLM provider (test-script generation) ---
+groq==1.5.0
+
+# --- Test execution engine ---
+# The AI-generated scripts are run with pytest + Playwright.
+# After installing, download the browser:   playwright install chromium
+playwright==1.61.0
+pytest==9.1.1
+pytest-playwright==0.8.0
+pytest-json-report==1.5.0

@@ -1,0 +1,24 @@
+{
+  "report_id": "bb50b754-0130-4afa-bfd3-1ffaba7ff8a1",
+  "url": "file:///C:/Users/cheni/Downloads/NV-2526300.pdf",
+  "status": "error",
+  "score": 0,
+  "summary": {
+    "total": 0,
+    "passed": 0,
+    "failed": 0,
+    "error": 0,
+    "skipped": 0
+  },
+  "issues": [
+    {
+      "title": "The tests could not be run",
+      "severity": "high",
+      "description": "No tests were collected. The generated script was empty or contained no `test_` functions.",
+      "details": "No tests were collected. The generated script was empty or contained no `test_` functions."
+    }
+  ],
+  "tests": [],
+  "generated_script": "import pytest\nfrom playwright.sync_api import Page, expect\n\n# The page is empty; no tests can interact with any elements.",
+  "logs": "no tests ran in 0.02s\n\nNo tests were collected. The generated script was empty or contained no `test_` functions."
+}

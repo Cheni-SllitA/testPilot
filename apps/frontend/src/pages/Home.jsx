@@ -12,6 +12,7 @@ export default function Home() {
   const [done, setDone] = useState(false);
   const [result, setResult] = useState("");
   const [report, setReport] = useState(null);
+  const [error, setError] = useState("");
 
   const handleRun = async () => {
     if (!prompt.trim() || running) return;
@@ -20,9 +21,11 @@ export default function Home() {
       setRunning(true);
       setDone(false);
       setReport(null);
-
+      setError("");
 
       const pageData = await downloadPageHTML();
+      // Show which page is actually under test — the active tab, not the field.
+      setUrl(pageData.url);
 
       console.log("Page Data:", pageData);
 
@@ -66,8 +69,15 @@ export default function Home() {
       URL.revokeObjectURL(link.href);
 
       setDone(true);
-    } catch (error) {
-      console.error("Test run failed:", error);
+    } catch (err) {
+      // Must surface in the UI: without this the spinner just stops and the
+      // user is left staring at a dead button with no idea what went wrong.
+      console.error("Test run failed:", err);
+      setError(
+        err?.message === "Failed to fetch"
+          ? "Could not reach the TestPilot backend at http://localhost:8000. Is it running?"
+          : err?.message || "The test run failed for an unknown reason."
+      );
     } finally {
       setRunning(false);
     }
@@ -123,7 +133,10 @@ export default function Home() {
             {/* URL */}
             <div className="mb-5">
               <label className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-200">
-                Website URL
+                Page under test{" "}
+                <span className="font-normal text-slate-400">
+                  (your active browser tab)
+                </span>
               </label>
               <div className="flex gap-2.5">
                 <div className="relative flex-1">
@@ -134,18 +147,33 @@ export default function Home() {
                       <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z" />
                     </svg>
                   </span>
+                  {/* Read-only: the HTML and the URL both come from the active
+                      tab. Letting these two diverge is what makes the runner
+                      test a different page than the one that was captured. */}
                   <input
                     value={url}
-                    onChange={(e) => setUrl(e.target.value)}
+                    readOnly
+                    title="TestPilot tests whichever tab is active when you press Run."
                     placeholder="https://example.com"
-                    className="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-950/50 py-2.5 pl-9 pr-3 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none transition-all focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25"
+                    className="w-full cursor-default rounded-xl border border-slate-300 dark:border-white/10 bg-slate-50 dark:bg-slate-950/50 py-2.5 pl-9 pr-3 text-sm text-slate-600 dark:text-slate-300 placeholder-slate-400 outline-none"
                   />
                 </div>
                 <button
-                  onClick={downloadPageHTML}
+                  onClick={async () => {
+                    try {
+                      setError("");
+                      const pageData = await downloadPageHTML();
+                      setUrl(pageData.url);
+                    } catch (err) {
+                      setError(
+                        "Could not read the active tab. Open the page you want to " +
+                          "test in a normal tab, then try again."
+                      );
+                    }
+                  }}
                   className="rounded-xl border border-slate-300 dark:border-white/10 bg-slate-50 dark:bg-white/5 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 transition-colors hover:bg-slate-100 dark:hover:bg-white/10"
                 >
-                  Download
+                  Detect
                 </button>
               </div>
             </div>
@@ -199,6 +227,28 @@ export default function Home() {
                 </>
               )}
             </button>
+
+            {/* Error banner */}
+            {error && (
+              <div
+                role="alert"
+                className="animate-fade-up mt-4 flex items-start gap-2.5 rounded-2xl border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 px-4 py-3"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M12 8v4" />
+                  <path d="M12 16h.01" />
+                </svg>
+                <div>
+                  <p className="text-sm font-semibold text-rose-700 dark:text-rose-300">
+                    Test run failed
+                  </p>
+                  <p className="mt-0.5 text-xs text-rose-600 dark:text-rose-400">
+                    {error}
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* Session Status */}
             <div className="mt-6 flex items-center gap-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03] px-4 py-3">

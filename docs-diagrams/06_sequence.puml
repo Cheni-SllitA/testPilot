@@ -1,0 +1,124 @@
+@startuml TestPilot_Sequence
+' ============================================================
+' TestPilot - Sequence Diagram (Run a Test)
+' ============================================================
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam sequence {
+  ArrowColor #2E5496
+  LifeLineBorderColor #9DB2D0
+  LifeLineBackgroundColor #F0F4FA
+  ParticipantBorderColor #2E5496
+  ParticipantBackgroundColor #EAF0FA
+  ParticipantFontColor #1F3864
+  ActorBorderColor #2E5496
+}
+autonumber
+
+title TestPilot - Sequence Diagram: Generate and Run a Test
+
+actor Tester
+participant "Popup UI\n(Home.jsx)" as UI
+participant "chromeService.js" as CS
+participant "content.js" as CJS
+participant "ai_routes.py\nPOST /api/ai/generate" as API
+participant "llm_service.py" as LLM
+participant "Groq API" as GROQ
+participant "playwright_runner.py" as RUN
+participant "Target Page" as PAGE
+participant "report_service.py" as REP
+participant "gru_data_service.py" as GRU
+
+Tester -> UI : enter prompt, click Run
+activate UI
+
+UI -> CS : downloadPageHTML()
+activate CS
+CS -> CS : chrome.windows.getLastFocused()
+CS -> CJS : sendMessage {type: GET_PAGE_HTML}
+activate CJS
+CJS -> CJS : document.documentElement.outerHTML
+CJS --> CS : {html, url, title}
+deactivate CJS
+CS --> UI : pageData
+deactivate CS
+
+UI -> API : POST {prompt, url, title, html}
+activate API
+
+API -> LLM : generate_ai_response(prompt, title, html)
+activate LLM
+LLM -> LLM : clean_html()\nstrip script/style/svg/comments\ncap at 5000 chars
+LLM -> GROQ : chat.completions.create\n(system prompt + cleaned html)
+activate GROQ
+GROQ --> LLM : python test script
+deactivate GROQ
+LLM -> LLM : strip_code_fences()
+
+alt script is empty
+  LLM --> API : raise EmptyScriptError
+  API --> UI : 422 Unprocessable Entity
+else HTTP 413 from Groq
+  LLM --> API : raise InputTooLargeError
+  API --> UI : 413 Payload Too Large
+else success
+  LLM --> API : generated script
+end
+deactivate LLM
+
+API -> RUN : run_test_script(script, url)
+activate RUN
+RUN -> RUN : mkdtemp(), write test_generated.py
+RUN -> RUN : build scrubbed env (drop KEY/SECRET/TOKEN...)
+RUN -> PAGE : subprocess: pytest --base-url <url>\n--browser chromium
+activate PAGE
+PAGE --> RUN : page responses, assertion outcomes
+deactivate PAGE
+
+alt run exceeds 120 s
+  RUN --> API : {status: timeout, score: 0}
+else no report.json / collection error
+  RUN --> API : {status: error, score: 0}
+else completed
+  RUN -> RUN : _parse_report()\nscore = round(passed/total*100)
+  RUN --> API : {status, score, summary, tests, logs}
+end
+RUN -> RUN : rmtree(work_dir)
+deactivate RUN
+
+API -> REP : build_run_response(url, run_result)
+activate REP
+REP -> REP : uuid4() report_id
+REP -> REP : map failed/error -> Issue(severity)
+REP -> REP : _humanize(), _clean_traceback()
+REP --> API : RunTestsResponse
+deactivate REP
+
+API -> REP : persist_report(report)
+note right of REP : no-op placeholder
+
+API -> GRU : save_gru_sample(html, report)
+activate GRU
+GRU -> GRU : write GRU/webpages/<report_id>.html
+GRU -> GRU : write GRU/testresults/<report_id>.json
+note right of GRU
+  Wrapped in try/except OSError so a
+  disk failure never breaks the request.
+end note
+GRU --> API : None
+deactivate GRU
+
+API -> REP : render_report_html(report, script)
+activate REP
+REP --> API : HTML document
+deactivate REP
+
+API --> UI : 200 text/html\n+ X-Test-Report (JSON summary)\n+ Content-Disposition: attachment
+deactivate API
+
+UI -> UI : parse X-Test-Report -> setReport()
+UI -> UI : create Blob, trigger download
+UI --> Tester : score ring, issue list,\ntest_report.html downloaded
+deactivate UI
+
+@enduml

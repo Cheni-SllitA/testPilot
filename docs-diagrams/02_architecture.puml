@@ -1,0 +1,122 @@
+@startuml TestPilot_Architecture
+' ============================================================
+' TestPilot - System Architecture Diagram
+' ============================================================
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam ArrowColor #2E5496
+skinparam componentStyle rectangle
+skinparam component {
+  BackgroundColor #EAF0FA
+  BorderColor #2E5496
+  FontColor #1F3864
+}
+skinparam database {
+  BackgroundColor #FFF3E0
+  BorderColor #C77700
+}
+skinparam node {
+  BackgroundColor #F7F9FC
+  BorderColor #9DB2D0
+}
+skinparam folder {
+  BackgroundColor #F0F7F0
+  BorderColor #4E8C4E
+}
+
+actor Tester
+
+node "Client Tier\n(Chrome Browser)" as Client {
+  component "TestPilot Extension\n(React + Vite, Manifest V3)" as Ext {
+    component "Popup UI\nApp.jsx / Home / Login / Register" as UI
+    component "authService.js\n(axios + localStorage token)" as AuthSvc
+    component "promptService.js\n(axios)" as PromptSvc
+    component "chromeService.js\n(chrome.tabs messaging)" as ChromeSvc
+  }
+  component "content.js\n(Content Script)" as Content
+}
+
+node "Application Tier\n(FastAPI, Uvicorn :8000)" as Server {
+  component "main.py\nCORS + Router Registration" as Main
+
+  folder "API Layer" {
+    component "ai_routes.py\nPOST /api/ai/generate" as AIRoute
+    component "auth_service.py (router)\nPOST /api/auth/register | /login" as AuthRoute
+  }
+
+  folder "Service Layer" {
+    component "llm_service.py\nprompt build, HTML clean, Groq call" as LLMSvc
+    component "report_service.py\nbuild_run_response, render_report_html" as ReportSvc
+    component "gru_data_service.py\nsave_gru_sample" as GruSvc
+    component "database_service.py\nSupabase client" as DbSvc
+  }
+
+  folder "Automation Layer" {
+    component "playwright_runner.py\nsandboxed subprocess runner" as Runner
+  }
+
+  folder "Schema Layer (Pydantic)" {
+    component "ai_schema / report_schema\nissue_schema / userModel" as Schemas
+  }
+}
+
+node "ML Component\n(apps/GRU, offline)" as ML {
+  component "dataset.py\ntokenizer + Vocab" as GruData
+  component "model.py\nGRUScorePredictor" as GruModel
+  component "train.py" as GruTrain
+  component "predict.py" as GruPredict
+  folder "File Store" as GruStore {
+    component "webpages/*.html" as WP
+    component "testresults/*.json" as TR
+  }
+}
+
+cloud "External Services" {
+  component "Groq API\ngpt-oss-120b" as Groq
+  database "Supabase\n(PostgreSQL) - users" as Supabase
+  component "Target Web Page\n(live URL)" as Target
+}
+
+Tester --> UI
+UI --> ChromeSvc
+ChromeSvc <--> Content : chrome.runtime message\n{GET_PAGE_HTML}
+Content ..> Target : reads document.documentElement.outerHTML
+
+UI --> PromptSvc
+UI --> AuthSvc
+PromptSvc --> AIRoute : HTTP POST (JSON)
+AuthSvc --> AuthRoute : HTTP POST (JSON)
+
+Main --> AIRoute
+Main --> AuthRoute
+
+AIRoute --> LLMSvc
+AIRoute --> Runner
+AIRoute --> ReportSvc
+AIRoute --> GruSvc
+AuthRoute --> DbSvc
+
+LLMSvc --> Groq : chat.completions.create
+Runner --> Target : pytest + Playwright (chromium)
+DbSvc --> Supabase : REST (supabase-py)
+
+AIRoute ..> Schemas
+ReportSvc ..> Schemas
+
+GruSvc --> WP : write HTML
+GruSvc --> TR : write report JSON
+GruData --> WP
+GruData --> TR
+GruTrain --> GruData
+GruTrain --> GruModel
+GruPredict --> GruModel
+
+note right of ML
+  Currently one-directional: the backend
+  only WRITES training data. The prediction
+  path (dashed) is designed but not yet wired.
+end note
+
+AIRoute ..> GruPredict #red;line.dashed : planned score prediction
+
+@enduml

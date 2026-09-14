@@ -24,6 +24,39 @@ import subprocess
 # Wall-clock ceiling for a whole test run. Kills infinite loops / hangs.
 RUN_TIMEOUT_SECONDS = 120
 
+# Per-action ceilings for the generated tests, injected via conftest.py below.
+#
+# Playwright's defaults (30s per action, 5s per expect) assume a human wrote the
+# locator and it is correct. Ours are guesses produced by an LLM from a snapshot
+# of the page, so a locator that matches nothing is a NORMAL outcome, not an
+# exceptional one. At the default 30s each, four bad locators exhaust
+# RUN_TIMEOUT_SECONDS on their own and the run is killed before it can report
+# anything useful.
+#
+# A locator that will ever match on a loaded page almost always matches within
+# a couple of seconds; waiting 30s only makes a miss expensive. These values
+# keep a generous margin for slow renders while capping the cost of a miss.
+ACTION_TIMEOUT_MS = 8000        # fill / click / check / select_option
+NAVIGATION_TIMEOUT_MS = 20000   # page.goto — first load can be genuinely slow
+EXPECT_TIMEOUT_MS = 5000        # expect(...) web-first assertions
+
+# Written next to the generated test file so pytest auto-loads it. Applies to
+# every generated script without depending on the model to set timeouts itself.
+_CONFTEST_SOURCE = f'''\
+"""Injected by TestPilot. Bounds how long one wrong locator can stall a run."""
+
+import pytest
+from playwright.sync_api import expect
+
+expect.set_options(timeout={EXPECT_TIMEOUT_MS})
+
+
+@pytest.fixture(autouse=True)
+def _testpilot_timeouts(page):
+    page.set_default_timeout({ACTION_TIMEOUT_MS})
+    page.set_default_navigation_timeout({NAVIGATION_TIMEOUT_MS})
+'''
+
 # Debug aid: set TESTPILOT_KEEP_WORKDIR=1 to keep each run's temp folder
 # (script + report.json) on disk for inspection instead of deleting it.
 KEEP_WORKDIR = os.getenv("TESTPILOT_KEEP_WORKDIR") == "1"
@@ -64,6 +97,7 @@ def run_test_script(script: str, base_url: str) -> dict:
     """
     work_dir = tempfile.mkdtemp(prefix="testpilot_")
     test_file = os.path.join(work_dir, "test_generated.py")
+    conftest_file = os.path.join(work_dir, "conftest.py")
     report_file = os.path.join(work_dir, "report.json")
     print(f"[playwright_runner] executing generated script in: {work_dir}"
           + (" (kept after run)" if KEEP_WORKDIR else " (deleted after run)"))
@@ -71,6 +105,10 @@ def run_test_script(script: str, base_url: str) -> dict:
     try:
         with open(test_file, "w", encoding="utf-8") as f:
             f.write(script)
+
+        # Same directory as the test file, so pytest picks it up automatically.
+        with open(conftest_file, "w", encoding="utf-8") as f:
+            f.write(_CONFTEST_SOURCE)
 
         cmd = [
             sys.executable, "-m", "pytest", test_file,

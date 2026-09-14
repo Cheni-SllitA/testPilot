@@ -1,0 +1,49 @@
+{
+  "report_id": "8240b27e-6932-410d-b797-a836121d61b8",
+  "url": "http://localhost:5173/",
+  "status": "completed",
+  "score": 75,
+  "summary": {
+    "total": 4,
+    "passed": 3,
+    "failed": 1,
+    "error": 0,
+    "skipped": 0
+  },
+  "issues": [
+    {
+      "title": "test_search_box_visible_and_banana_chips_appears[chromium]",
+      "severity": "high",
+      "description": "get_by_role(\"link\", name=\"Banana Chips\") was not visible on the page — it may not exist, or is hidden.",
+      "details": "page = <Page url='http://localhost:5173/'>, base_url = 'http://localhost:5173/'\n\n    def test_search_box_visible_and_banana_chips_appears(page: Page, base_url: str):\n        page.goto(base_url)\n        # Verify search box is visible\n        search_input = page.get_by_placeholder(\"Search products...\")\n        expect(search_input).to_be_visible()\n        # Type search term\n        search_input.fill(\"oranges\")\n        # Assuming the results update dynamically, check that Banana Chips link is visible\n        banana_link = page.get_by_role(\"link\", name=\"Banana Chips\")\n>       expect(banana_link).to_be_visible()\nE       AssertionError: Locator expected to be visible\nE       Actual value: None\nE       Error: element(s) not found \nE       Call log:\nE         - Expect \"to_be_visible\" with timeout 5000ms\nE         - waiting for get_by_role(\"link\", name=\"Banana Chips\")\nE       \nE       Aria snapshot:\nE       - banner:\nE         - link \"S Sahan Catering\":\nE           - /url: /\nE         - navigation:\nE           - link \"Products\":\nE             - /url: /\nE           - link \"Catering Packages\":\nE             - /url: /packages\nE           - link \"Schedule Event\":\nE             - /url: /schedule\nE         - link \"Log in\":\nE           - /url: /login\nE         - link \"Sign up\":\nE           - /url: /signup\nE       - main:\nE         - heading \"Dried Food Products\" [level=1]\nE         - paragraph: Browse our catalog of quality dried food products\nE         - textbox:\nE           - /placeholder: Search products...\nE           - text: oranges\nE         - combobox:\nE           - option \"All categories\" [selected]\nE           - option \"Dried Fruits\"\nE           - option \"Dried Meat & Jerky\"\nE           - option \"Grains & Rice\"\nE           - option \"Nuts & Seeds\"\nE           - option \"Snack Mixes\"\nE           - option \"Spices & Herbs\"\nE         - paragraph: No products found\nE         - paragraph: Try a different search or category.\nE       - contentinfo: © 2026 Sahan Catering Services. All rights reserved.\n\ntest_generated.py:18: AssertionError"
+    }
+  ],
+  "tests": [
+    {
+      "name": "test_dried_food_products_heading_visible[chromium]",
+      "outcome": "passed",
+      "message": "",
+      "details": null
+    },
+    {
+      "name": "test_search_box_visible_and_banana_chips_appears[chromium]",
+      "outcome": "failed",
+      "message": "get_by_role(\"link\", name=\"Banana Chips\") was not visible on the page — it may not exist, or is hidden.",
+      "details": "page = <Page url='http://localhost:5173/'>, base_url = 'http://localhost:5173/'\n\n    def test_search_box_visible_and_banana_chips_appears(page: Page, base_url: str):\n        page.goto(base_url)\n        # Verify search box is visible\n        search_input = page.get_by_placeholder(\"Search products...\")\n        expect(search_input).to_be_visible()\n        # Type search term\n        search_input.fill(\"oranges\")\n        # Assuming the results update dynamically, check that Banana Chips link is visible\n        banana_link = page.get_by_role(\"link\", name=\"Banana Chips\")\n>       expect(banana_link).to_be_visible()\nE       AssertionError: Locator expected to be visible\nE       Actual value: None\nE       Error: element(s) not found \nE       Call log:\nE         - Expect \"to_be_visible\" with timeout 5000ms\nE         - waiting for get_by_role(\"link\", name=\"Banana Chips\")\nE       \nE       Aria snapshot:\nE       - banner:\nE         - link \"S Sahan Catering\":\nE           - /url: /\nE         - navigation:\nE           - link \"Products\":\nE             - /url: /\nE           - link \"Catering Packages\":\nE             - /url: /packages\nE           - link \"Schedule Event\":\nE             - /url: /schedule\nE         - link \"Log in\":\nE           - /url: /login\nE         - link \"Sign up\":\nE           - /url: /signup\nE       - main:\nE         - heading \"Dried Food Products\" [level=1]\nE         - paragraph: Browse our catalog of quality dried food products\nE         - textbox:\nE           - /placeholder: Search products...\nE           - text: oranges\nE         - combobox:\nE           - option \"All categories\" [selected]\nE           - option \"Dried Fruits\"\nE           - option \"Dried Meat & Jerky\"\nE           - option \"Grains & Rice\"\nE           - option \"Nuts & Seeds\"\nE           - option \"Snack Mixes\"\nE           - option \"Spices & Herbs\"\nE         - paragraph: No products found\nE         - paragraph: Try a different search or category.\nE       - contentinfo: © 2026 Sahan Catering Services. All rights reserved.\n\ntest_generated.py:18: AssertionError"
+    },
+    {
+      "name": "test_category_dropdown_changes_value[chromium]",
+      "outcome": "passed",
+      "message": "",
+      "details": null
+    },
+    {
+      "name": "test_header_shows_products_link[chromium]",
+      "outcome": "passed",
+      "message": "",
+      "details": null
+    }
+  ],
+  "generated_script": "from playwright.sync_api import Page, expect\nimport re\n\ndef test_dried_food_products_heading_visible(page: Page, base_url: str):\n    page.goto(base_url)\n    heading = page.get_by_role(\"heading\", name=\"Dried Food Products\")\n    expect(heading).to_be_visible()\n\ndef test_search_box_visible_and_banana_chips_appears(page: Page, base_url: str):\n    page.goto(base_url)\n    # Verify search box is visible\n    search_input = page.get_by_placeholder(\"Search products...\")\n    expect(search_input).to_be_visible()\n    # Type search term\n    search_input.fill(\"oranges\")\n    # Assuming the results update dynamically, check that Banana Chips link is visible\n    banana_link = page.get_by_role(\"link\", name=\"Banana Chips\")\n    expect(banana_link).to_be_visible()\n\ndef test_category_dropdown_changes_value(page: Page, base_url: str):\n    page.goto(base_url)\n    # Locate the category dropdown (combobox)\n    dropdown = page.get_by_role(\"combobox\")\n    expect(dropdown).to_be_visible()\n    # Select \"Dried Fruits\" option by its value\n    dried_fruits_value = \"f2971a8c-2d29-4959-8be2-4cb67e0d7583\"\n    dropdown.select_option(dried_fruits_value)\n    # Verify the dropdown's value has changed\n    expect(dropdown).to_have_value(dried_fruits_value)\n\ndef test_header_shows_products_link(page: Page, base_url: str):\n    page.goto(base_url)\n    # Check that the \"Products\" link is visible in the header navigation\n    products_link = page.get_by_role(\"link\", name=\"Products\")\n    expect(products_link).to_be_visible()\n    # The specification mentions \"Log in\" and \"Sign up\" links, but they are not present in the provided HTML.\n    # Therefore, only the visible \"Products\" link is asserted.",
+  "logs": ".F..                                                                     [100%]\n================================== FAILURES ===================================\n_________ test_search_box_visible_and_banana_chips_appears[chromium] __________\n\npage = <Page url='http://localhost:5173/'>, base_url = 'http://localhost:5173/'\n\n    def test_search_box_visible_and_banana_chips_appears(page: Page, base_url: str):\n        page.goto(base_url)\n        # Verify search box is visible\n        search_input = page.get_by_placeholder(\"Search products...\")\n        expect(search_input).to_be_visible()\n        # Type search term\n        search_input.fill(\"oranges\")\n        # Assuming the results update dynamically, check that Banana Chips link is visible\n        banana_link = page.get_by_role(\"link\", name=\"Banana Chips\")\n>       expect(banana_link).to_be_visible()\nE       AssertionError: Locator expected to be visible\nE       Actual value: None\nE       Error: element(s) not found \nE       Call log:\nE         - Expect \"to_be_visible\" with timeout 5000ms\nE         - waiting for get_by_role(\"link\", name=\"Banana Chips\")\nE       \nE       Aria snapshot:\nE       - banner:\nE         - link \"S Sahan Catering\":\nE           - /url: /\nE         - navigation:\nE           - link \"Products\":\nE             - /url: /\nE           - link \"Catering Packages\":\nE             - /url: /packages\nE           - link \"Schedule Event\":\nE             - /url: /schedule\nE         - link \"Log in\":\nE           - /url: /login\nE         - link \"Sign up\":\nE           - /url: /signup\nE       - main:\nE         - heading \"Dried Food Products\" [level=1]\nE         - paragraph: Browse our catalog of quality dried food products\nE         - textbox:\nE           - /placeholder: Search products...\nE           - text: oranges\nE         - combobox:\nE           - option \"All categories\" [selected]\nE           - option \"Dried Fruits\"\nE           - option \"Dried Meat & Jerky\"\nE           - option \"Grains & Rice\"\nE           - option \"Nuts & Seeds\"\nE           - option \"Snack Mixes\"\nE           - option \"Spices & Herbs\"\nE         - paragraph: No products found\nE         - paragraph: Try a different search or category.\nE       - contentinfo: © 2026 Sahan Catering Services. All rights reserved.\n\ntest_generated.py:18: AssertionError\n=========================== short test summary info ===========================\nFAILED test_generated.py::test_search_box_visible_and_banana_chips_appears[chromium]\n1 failed, 3 passed in 14.77s"
+}

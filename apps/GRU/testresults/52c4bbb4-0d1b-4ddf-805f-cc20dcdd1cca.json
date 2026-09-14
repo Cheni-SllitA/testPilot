@@ -1,0 +1,36 @@
+{
+  "report_id": "52c4bbb4-0d1b-4ddf-805f-cc20dcdd1cca",
+  "url": "http://localhost:5173/login",
+  "status": "completed",
+  "score": 100,
+  "summary": {
+    "total": 3,
+    "passed": 3,
+    "failed": 0,
+    "error": 0,
+    "skipped": 0
+  },
+  "issues": [],
+  "tests": [
+    {
+      "name": "test_login_form_fields_visible[chromium]",
+      "outcome": "passed",
+      "message": "",
+      "details": null
+    },
+    {
+      "name": "test_login_form_successful_submit[chromium]",
+      "outcome": "passed",
+      "message": "",
+      "details": null
+    },
+    {
+      "name": "test_login_form_empty_submit_shows_validation[chromium]",
+      "outcome": "passed",
+      "message": "",
+      "details": null
+    }
+  ],
+  "generated_script": "from playwright.sync_api import Page, expect\nimport re\n\ndef test_login_form_fields_visible(page: Page, base_url: str):\n    page.goto(base_url)\n    email_input = page.get_by_label(\"Email\")\n    password_input = page.get_by_label(\"Password\")\n    forgot_button = page.get_by_role(\"button\", name=\"Forgot password?\")\n    expect(email_input).to_be_visible()\n    expect(password_input).to_be_visible()\n    expect(forgot_button).to_be_visible()\n\ndef test_login_form_successful_submit(page: Page, base_url: str):\n    page.goto(base_url)\n    email_input = page.get_by_label(\"Email\")\n    password_input = page.get_by_label(\"Password\")\n    submit_button = page.get_by_role(\"button\", name=\"Login\", exact=True).first\n    email_input.fill(\"testuser@example.com\")\n    password_input.fill(\"TestPass123!\")\n    submit_button.click()\n    # Expect that the page does not show validation errors and stays on the same URL pattern\n    expect(page).to_have_url(re.compile(rf\"^{re.escape(base_url)}$\"))\n    # Optionally, check that the form is still present (indicating navigation did not occur)\n    expect(page.locator(\"form\")).to_be_visible()\n\ndef test_login_form_empty_submit_shows_validation(page: Page, base_url: str):\n    page.goto(base_url)\n    submit_button = page.get_by_role(\"button\", name=\"Login\", exact=True).first\n    submit_button.click()\n    # The browser's native validation should prevent submission; URL should remain unchanged\n    expect(page).to_have_url(re.compile(rf\"^{re.escape(base_url)}$\"))\n    # Expect the email and password fields to be marked as required (browser shows validation UI)\n    email_input = page.get_by_label(\"Email\")\n    password_input = page.get_by_label(\"Password\")\n    expect(email_input).to_be_visible()\n    expect(password_input).to_be_visible()\n    # Attempt to focus and blur to trigger native validation messages (if any)\n    email_input.focus()\n    email_input.blur()\n    password_input.focus()\n    password_input.blur()\n    # No explicit error text is in HTML, so just ensure the page didn't navigate away\n    expect(page).to_have_url(re.compile(rf\"^{re.escape(base_url)}$\"))",
+  "logs": "...                                                                      [100%]\n3 passed in 4.76s"
+}

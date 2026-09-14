@@ -1,0 +1,36 @@
+{
+  "report_id": "f8941382-af9c-431e-a584-2c2a4e3c9773",
+  "url": "http://localhost:5173/login",
+  "status": "completed",
+  "score": 100,
+  "summary": {
+    "total": 3,
+    "passed": 3,
+    "failed": 0,
+    "error": 0,
+    "skipped": 0
+  },
+  "issues": [],
+  "tests": [
+    {
+      "name": "test_successful_login_form_submission[chromium]",
+      "outcome": "passed",
+      "message": "",
+      "details": null
+    },
+    {
+      "name": "test_empty_login_form_submission_is_blocked[chromium]",
+      "outcome": "passed",
+      "message": "",
+      "details": null
+    },
+    {
+      "name": "test_login_form_fields_and_forgot_password_are_visible[chromium]",
+      "outcome": "passed",
+      "message": "",
+      "details": null
+    }
+  ],
+  "generated_script": "from playwright.sync_api import Page, expect\nimport re\n\ndef test_successful_login_form_submission(page: Page, base_url: str):\n    page.goto(base_url)\n    # Fill Email and Password fields\n    page.get_by_label(\"Email\").fill(\"testuser@example.com\")\n    page.get_by_label(\"Password\").fill(\"TestPass123!\")\n    # Click the submit Login button within the form\n    page.locator(\"form\").get_by_role(\"button\", name=\"Login\").click()\n    # Expect that the page URL remains the same (form submission blocked or handled without navigation)\n    expect(page).to_have_url(base_url)\n\ndef test_empty_login_form_submission_is_blocked(page: Page, base_url: str):\n    page.goto(base_url)\n    # Ensure fields are empty (they are by default) and submit the form\n    page.locator(\"form\").get_by_role(\"button\", name=\"Login\").click()\n    # Expect that the URL has not changed, indicating the browser blocked the submission\n    expect(page).to_have_url(base_url)\n\ndef test_login_form_fields_and_forgot_password_are_visible(page: Page, base_url: str):\n    page.goto(base_url)\n    # Verify Email field is visible\n    expect(page.get_by_label(\"Email\")).to_be_visible()\n    # Verify Password field is visible\n    expect(page.get_by_label(\"Password\")).to_be_visible()\n    # Verify \"Forgot password?\" button is visible\n    expect(page.get_by_role(\"button\", name=\"Forgot password?\")).to_be_visible()",
+  "logs": "...                                                                      [100%]\n3 passed in 4.80s"
+}

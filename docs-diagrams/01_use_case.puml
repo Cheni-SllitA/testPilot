@@ -1,0 +1,94 @@
+@startuml TestPilot_UseCase
+' ============================================================
+' TestPilot - Use Case Diagram
+' ============================================================
+left to right direction
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam ArrowColor #2E5496
+skinparam actorStyle awesome
+skinparam usecase {
+  BackgroundColor #EAF0FA
+  BorderColor #2E5496
+  FontColor #1F3864
+}
+skinparam package {
+  BackgroundColor #F7F9FC
+  BorderColor #9DB2D0
+}
+
+actor "Tester\n(End User)" as User
+actor "Groq LLM API" as LLM <<external>>
+actor "Supabase\n(Auth Database)" as DB <<external>>
+actor "Target Web Page" as Page <<external>>
+
+rectangle "TestPilot System" {
+
+  package "Account Management" {
+    usecase "Register Account" as UC1
+    usecase "Log In" as UC2
+    usecase "Log Out" as UC3
+  }
+
+  package "Test Execution" {
+    usecase "Capture Current Page\n(HTML, URL, Title)" as UC4
+    usecase "Describe Test Intent\n(Prompt)" as UC5
+    usecase "Run Automated Test" as UC6
+    usecase "Generate Test Script" as UC7
+    usecase "Execute Script in Browser" as UC8
+  }
+
+  package "Reporting" {
+    usecase "View Score and Summary" as UC9
+    usecase "View Detected Issues" as UC10
+    usecase "Download HTML Report" as UC11
+    usecase "View Generated Script" as UC12
+  }
+
+  package "Machine Learning" {
+    usecase "Save Training Sample" as UC13
+    usecase "Train GRU Model" as UC14
+    usecase "Predict Score from HTML" as UC15
+  }
+}
+
+User --> UC1
+User --> UC2
+User --> UC3
+User --> UC4
+User --> UC5
+User --> UC6
+User --> UC9
+User --> UC10
+User --> UC11
+User --> UC12
+User --> UC14
+
+UC1 --> DB
+UC2 --> DB
+
+UC6 ..> UC4 : <<include>>
+UC6 ..> UC5 : <<include>>
+UC6 ..> UC7 : <<include>>
+UC6 ..> UC8 : <<include>>
+UC6 ..> UC13 : <<include>>
+UC6 ..> UC9 : <<extend>>
+
+UC7 --> LLM
+UC8 --> Page
+
+UC14 ..> UC13 : <<include>>
+UC15 ..> UC14 : <<include>>
+UC6 ..> UC15 : <<extend>>
+
+note bottom of UC15
+  Planned. The trained model is not yet
+  connected to the request pipeline.
+end note
+
+note bottom of UC14
+  Run offline by the developer:
+  python train.py
+end note
+
+@enduml

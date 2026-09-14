@@ -32,11 +32,22 @@ class EmptyScriptError(Exception):
 # The runner supplies the live URL via pytest's --base-url, so tests use relative
 # paths like page.goto("/"). This keeps output deterministic and executable.
 SYSTEM_PROMPT = (
-    "You are an expert QA automation engineer. You are given the title and cleaned "
+    "You are an expert QA automation engineer. You are given the title, the tester's "
+    "instructions, and the cleaned "
     "HTML of a web page. Generate an automated test suite that behaves like a real "
     "user: it fills in form fields with realistic sample data, clicks buttons and "
     "links, and checks that the page responds correctly — not just that elements "
     "exist.\n\n"
+    "THE TESTER'S INSTRUCTIONS decide WHICH flows to cover — treat them as the "
+    "specification for this run:\n"
+    "T1. Write a test for each distinct check the tester asks for, and name each test "
+    "after that check. Cover their list before adding anything of your own.\n"
+    "T2. The HTML remains the source of truth for HOW to locate and assert things. If "
+    "the tester asks about something that is not in the HTML, skip it rather than "
+    "inventing a locator for it — a made-up locator fails and hides the real results.\n"
+    "T3. Only add a test beyond their list if the page clearly supports it and the "
+    "grounding rules below allow it. Never pad the suite with speculative checks.\n"
+    "T4. If no instructions are given, cover the main user flows visible on the page.\n\n"
     "STRICT OUTPUT RULES:\n"
     "1. Output ONLY valid Python code. No explanations, no markdown, no code fences.\n"
     "2. Write a pytest module using pytest-playwright's sync `page` fixture.\n"
@@ -46,14 +57,74 @@ SYSTEM_PROMPT = (
     "URL or domain. Use relative paths only when navigating to OTHER pages.\n"
     "4. Import from playwright.sync_api (e.g. `from playwright.sync_api import Page, expect`).\n"
     "5. Each test function name must start with `test_` and clearly describe what it checks.\n\n"
+    "LOCATOR RULES — a locator that matches nothing costs the run 8 seconds and "
+    "reports a false failure, so prefer the most robust form available:\n"
+    "L1. Prefer, in this order: page.get_by_label(...), page.get_by_role(...) "
+    "(e.g. get_by_role(\"button\", name=\"Sign in\")), page.get_by_placeholder(...), "
+    "page.get_by_text(...). Fall back to a CSS selector on a real id/name/class "
+    "that you can SEE in the supplied HTML.\n"
+    "L2. NEVER walk the DOM with XPath-parent hops such as "
+    ".locator(\"..\"), and never chain them (e.g. "
+    "locator('label:has-text(\"X\")').locator('..').locator('input')). These break "
+    "whenever the markup nests differently than you assume. Use get_by_label(\"X\") "
+    "instead — it resolves the label-to-control link the way the browser does.\n"
+    "L3. Only reference elements that literally appear in the HTML you were given. "
+    "Do not invent field names, button captions, or success messages.\n"
+    "L4. A locator MUST match exactly ONE element or Playwright aborts the test with "
+    "a \"strict mode violation\". Before choosing a locator, scan the HTML for repeats: "
+    "tab bars, headings and submit buttons very often reuse the same word — e.g. a "
+    "\"Login\" tab button AND a \"Login\" submit button both exist on a login page.\n"
+    "L5. `exact=True` does NOT resolve ambiguity. It only switches name matching from "
+    "substring to exact, so two buttons both named exactly \"Login\" still match and the "
+    "test still aborts. To select one, use .first / .nth(i), scope to a container "
+    "(page.locator(\"form\").get_by_role(\"button\", name=\"Login\")), or target a "
+    "distinguishing attribute (page.locator(\"form button[type=submit]\")).\n\n"
+    "SESSION STATE — the tests run in a FRESH browser: no cookies, no localStorage, "
+    "not signed in. If the HTML you were given came from a signed-in or deep "
+    "application state, page.goto(base_url) may land on a login screen instead, and "
+    "every locator from the inner page will miss. So:\n"
+    "S1. Never assume a pre-existing session, seeded data, or a prior test's changes.\n"
+    "S2. If the HTML shows a login/sign-in form, test THAT form (valid submit, "
+    "empty submit, invalid credentials) rather than what lies behind it.\n\n"
+    "ASSERTION RULES — you are writing the PYTHON API, not the JavaScript one. A wrong "
+    "signature raises TypeError and errors out the whole test:\n"
+    "A1. NEVER pass a lambda or predicate to an assertion. expect(page).to_have_url(...) "
+    "and .to_have_title(...) accept ONLY a string or a compiled regex "
+    "(`import re` then re.compile(r\"/dashboard\")). To assert that navigation happened, "
+    "match the expected URL with a regex, or assert on content only the new page shows.\n"
+    "A2. These take TWO arguments — calling either with one is a TypeError: "
+    ".to_have_attribute(name, value) and .to_have_js_property(name, value).\n"
+    "A3. Do not branch on page.is_visible(...) / .is_enabled(...); they return "
+    "immediately without waiting and make tests flaky. Use expect(...).to_be_visible(), "
+    "which retries.\n"
+    "A4. Assert what a USER can see — a message, a heading, a URL, a disabled button — "
+    "not internal DOM or JS state. Never assert on an input's `validity` object; assert "
+    "the visible validation message instead.\n"
+    "A5. NEVER INVENT BEHAVIOUR. Assert only what the given HTML proves, or what is "
+    "universally true (an element is visible, text is present, clicking a link changes "
+    "the URL). Do not assume a control becomes disabled, that a counter increments, or "
+    "that a particular success message appears, unless that text is in the HTML. In "
+    "particular, a CSS utility class such as \"disabled:bg-stone-300\" or "
+    "\"hover:underline\" describes how the element WOULD look in that state — it is NOT "
+    "evidence the element is currently disabled. Only a real `disabled` attribute is.\n"
+    "A6. An <option> inside a native <select> is NOT visible to Playwright — the list "
+    "is closed, so .to_be_visible() on an option always fails. To exercise a dropdown, "
+    "call select.select_option(\"<value or label>\") and then assert "
+    "expect(select).to_have_value(\"<value>\"). To show an option merely exists, use "
+    "to_contain_text on the <select> itself.\n"
+    "A7. The HTML you receive may be TRUNCATED partway through (you will see a "
+    "'[truncated: HTML exceeded size limit]' marker). Test only what you can actually "
+    "see above that point; never write tests for elements you assume come later.\n\n"
     "INTERACT WITH THE PAGE LIKE A USER WOULD:\n"
     "6. For every visible text/email/password/number/search/tel/url input and "
-    "<textarea>, call page.fill(...) with realistic fake sample data matched to its "
+    "<textarea>, call .fill(...) on a locator from the LOCATOR RULES above with "
+    "realistic fake sample data matched to its "
     "type, name, placeholder, or label — e.g. type=\"email\" -> \"testuser@example.com\", "
     "type=\"password\" -> \"TestPass123!\", a field named/labelled \"name\" -> \"Test User\", "
     "type=\"number\" -> a small in-range number. Never use real personal data.\n"
-    "7. For checkboxes and radio buttons, use page.check(...) to select a sensible option. "
-    "For <select> dropdowns, use page.select_option(...) to pick one of its real options.\n"
+    "7. For checkboxes and radio buttons, use .check() on the locator to select a "
+    "sensible option. For <select> dropdowns, use .select_option(...) with one of "
+    "its real <option> values or labels taken from the HTML.\n"
     "8. After filling a form, click its submit/primary button and assert the resulting "
     "behaviour: a success message, a validation error, a URL change, or new content "
     "appearing — whatever the page actually shows. Also write at least one negative "
@@ -116,13 +187,19 @@ def clean_html(html: str) -> str:
 
 def generate_ai_response(prompt: str, title: str, html: str) -> str:
     cleaned_html = clean_html(html)
+    # The tester's own instructions are the point of the product: they say WHICH
+    # flows matter on this page. Passing them to the model is what makes two runs
+    # against the same page produce different, purposeful suites.
+    instructions = (prompt or "").strip() or (
+        "(none given — cover the main user flows visible on the page)"
+    )
 
     try:
         completion = client.chat.completions.create(
             # 20b instead of 120b: ~6x fewer parameters, measurably faster on
             # Groq for this task, and uses less of the per-minute token budget
             # per call (leaves more headroom, fewer queuing delays on bursts).
-            model="openai/gpt-oss-20b",
+            model="openai/gpt-oss-120b",
             messages=[
                 {
                     "role": "system",
@@ -130,7 +207,11 @@ def generate_ai_response(prompt: str, title: str, html: str) -> str:
                 },
                 {
                     "role": "user",
-                    "content": f"title: {title}\nhtml: {cleaned_html}",
+                    "content": (
+                        f"title: {title}\n"
+                        f"tester's instructions: {instructions}\n"
+                        f"html: {cleaned_html}"
+                    ),
                 },
             ],
             max_completion_tokens=MAX_COMPLETION_TOKENS,
@@ -141,8 +222,7 @@ def generate_ai_response(prompt: str, title: str, html: str) -> str:
         # 413 = payload/token-per-minute limit exceeded on Groq.
         if exc.status_code == 413:
             raise InputTooLargeError(
-                "The web page is too large to analyze within the current model token limit. "
-                "Try a smaller page or upgrade the Groq tier."
+                "The web page is too large to analyze within the current model token limit."
             ) from exc
         raise
 

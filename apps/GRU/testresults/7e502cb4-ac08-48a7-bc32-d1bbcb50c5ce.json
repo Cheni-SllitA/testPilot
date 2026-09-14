@@ -1,0 +1,36 @@
+{
+  "report_id": "7e502cb4-ac08-48a7-bc32-d1bbcb50c5ce",
+  "url": "http://localhost:5173/",
+  "status": "completed",
+  "score": 100,
+  "summary": {
+    "total": 3,
+    "passed": 3,
+    "failed": 0,
+    "error": 0,
+    "skipped": 0
+  },
+  "issues": [],
+  "tests": [
+    {
+      "name": "test_heading_visible[chromium]",
+      "outcome": "passed",
+      "message": "",
+      "details": null
+    },
+    {
+      "name": "test_search_box_visible[chromium]",
+      "outcome": "passed",
+      "message": "",
+      "details": null
+    },
+    {
+      "name": "test_header_links_visible[chromium]",
+      "outcome": "passed",
+      "message": "",
+      "details": null
+    }
+  ],
+  "generated_script": "from playwright.sync_api import Page, expect\n\ndef test_heading_visible(page: Page, base_url: str):\n    page.goto(base_url)\n    heading = page.get_by_role(\"heading\", name=\"Dried Food Products\")\n    expect(heading).to_be_visible()\n\ndef test_search_box_visible(page: Page, base_url: str):\n    page.goto(base_url)\n    search_input = page.get_by_placeholder(\"Search products...\")\n    expect(search_input).to_be_visible()\n\ndef test_header_links_visible(page: Page, base_url: str):\n    page.goto(base_url)\n    products_link = page.get_by_role(\"link\", name=\"Products\")\n    login_link = page.get_by_role(\"link\", name=\"Log in\")\n    signup_link = page.get_by_role(\"link\", name=\"Sign up\")\n    expect(products_link).to_be_visible()\n    expect(login_link).to_be_visible()\n    expect(signup_link).to_be_visible()",
+  "logs": "...                                                                      [100%]\n3 passed in 6.26s"
+}

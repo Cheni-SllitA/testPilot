@@ -1,0 +1,42 @@
+{
+  "report_id": "1b6dea80-97e3-4beb-afc5-0f116d4adac0",
+  "url": "http://localhost:5173/",
+  "status": "completed",
+  "score": 100,
+  "summary": {
+    "total": 4,
+    "passed": 4,
+    "failed": 0,
+    "error": 0,
+    "skipped": 0
+  },
+  "issues": [],
+  "tests": [
+    {
+      "name": "test_heading_and_search_box_visible[chromium]",
+      "outcome": "passed",
+      "message": "",
+      "details": null
+    },
+    {
+      "name": "test_search_for_banana_shows_product_link[chromium]",
+      "outcome": "passed",
+      "message": "",
+      "details": null
+    },
+    {
+      "name": "test_select_dried_fruits_category_changes_dropdown[chromium]",
+      "outcome": "passed",
+      "message": "",
+      "details": null
+    },
+    {
+      "name": "test_header_contains_products_link[chromium]",
+      "outcome": "passed",
+      "message": "",
+      "details": null
+    }
+  ],
+  "generated_script": "from playwright.sync_api import Page, expect\nimport re\n\ndef test_heading_and_search_box_visible(page: Page, base_url: str):\n    page.goto(base_url)\n    heading = page.get_by_role(\"heading\", name=\"Dried Food Products\")\n    expect(heading).to_be_visible()\n    search_input = page.get_by_placeholder(\"Search products...\")\n    expect(search_input).to_be_visible()\n\ndef test_search_for_banana_shows_product_link(page: Page, base_url: str):\n    page.goto(base_url)\n    search_input = page.get_by_placeholder(\"Search products...\")\n    search_input.fill(\"Banana\")\n    # Assuming the UI updates instantly; wait for the link to appear\n    product_link = page.get_by_role(\"link\", name=\"Banana Chips\")\n    expect(product_link).to_be_visible()\n    expect(product_link).to_have_attribute(\"href\", re.compile(r\"/products/\"))\n\ndef test_select_dried_fruits_category_changes_dropdown(page: Page, base_url: str):\n    page.goto(base_url)\n    select = page.locator(\"select\")\n    # value attribute for Dried Fruits option from HTML\n    dried_fruits_value = \"f2971a8c-2d29-4959-8be2-4cb67e0d7583\"\n    select.select_option(dried_fruits_value)\n    expect(select).to_have_value(dried_fruits_value)\n\ndef test_header_contains_products_link(page: Page, base_url: str):\n    page.goto(base_url)\n    products_link = page.get_by_role(\"link\", name=\"Products\")\n    expect(products_link).to_be_visible()\n    expect(products_link).to_have_attribute(\"href\", \"/\")",
+  "logs": "....                                                                     [100%]\n4 passed in 31.28s"
+}

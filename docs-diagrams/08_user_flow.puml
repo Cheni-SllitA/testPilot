@@ -1,0 +1,143 @@
+@startuml TestPilot_UserFlow
+' ============================================================
+' TestPilot - User Flow / Activity Diagram
+' ============================================================
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam ArrowColor #2E5496
+skinparam activity {
+  BackgroundColor #EAF0FA
+  BorderColor #2E5496
+  FontColor #1F3864
+  DiamondBackgroundColor #FFF3E0
+  DiamondBorderColor #C77700
+  StartColor #2E5496
+  EndColor #2E5496
+}
+
+title TestPilot - User Flow Diagram
+
+|#F7F9FC|Tester|
+start
+:Open TestPilot extension\n(click toolbar icon);
+
+|#EFF4FB|Extension|
+:ProtectedRoute reads auth token\nfrom localStorage;
+if (Token present and not expired?) then (no)
+
+  |Tester|
+  :Redirected to /login;
+  if (Have an account?) then (no)
+    :Go to /register;
+    :Enter name, email, password;
+
+    |#F5F0FA|Backend|
+    :POST /api/auth/register;
+    if (Email already exists?) then (yes)
+      |Tester|
+      :See "Email already exists";
+      stop
+    else (no)
+      |Backend|
+      :bcrypt hash password;
+      :Insert into Supabase users table;
+      |Tester|
+      :Redirected to /login;
+    endif
+  else (yes)
+  endif
+
+  :Enter email and password;
+
+  |Backend|
+  :POST /api/auth/login;
+  if (Credentials valid?) then (no)
+    |Tester|
+    :See 401 error message;
+    stop
+  else (yes)
+    |Extension|
+    :saveToken() with 1-hour expiry;
+  endif
+else (yes)
+endif
+
+|Tester|
+:Land on Home page;
+:Navigate the browser to the page under test;
+:Type a prompt describing what to check;
+
+if (Prompt is empty?) then (yes)
+  :Run button stays inactive;
+  stop
+else (no)
+endif
+
+:Click "Run";
+
+|Extension|
+:Set running = true, show spinner;
+:chromeService.downloadPageHTML();
+:content.js returns html, url, title;
+:POST /api/ai/generate;
+
+|Backend|
+:clean_html() and call Groq LLM;
+if (HTML too large - HTTP 413?) then (yes)
+  |Tester|
+  :See "page too large" error;
+  stop
+else (no)
+endif
+
+|Backend|
+if (Model returned empty script - HTTP 422?) then (yes)
+  |Tester|
+  :See "no test code generated" error;
+  stop
+else (no)
+endif
+
+|Backend|
+:Run pytest + Playwright in sandbox\n(120 s timeout, scrubbed env);
+
+if (Run outcome?) then (timeout)
+  :status = timeout, score = 0;
+elseif (collection / syntax error) then
+  :status = error, score = 0;
+else (completed)
+  :score = round(passed / total * 100);
+endif
+
+:build_run_response()\nmap failures to Issue objects;
+:save_gru_sample()\nwrite HTML + JSON to apps/GRU;
+:render_report_html();
+
+|Extension|
+:Read X-Test-Report header;
+:Render score ring and issue list;
+:Auto-download test_report.html;
+:Set done = true;
+
+|Tester|
+:Review score, summary and issues;
+if (Open the downloaded report?) then (yes)
+  :Inspect full report\n(tests, tracebacks, generated script);
+else (no)
+endif
+
+if (Run another test?) then (yes)
+  :Edit prompt or change page;
+  detach
+else (no)
+  :Click Logout;
+endif
+
+|Extension|
+:logoutUser() clears localStorage;
+
+|Tester|
+:Returned to /login;
+stop
+
+@enduml

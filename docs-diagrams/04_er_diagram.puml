@@ -1,0 +1,123 @@
+@startuml TestPilot_ER
+' ============================================================
+' TestPilot - Entity Relationship Diagram
+' EVERY field below is taken directly from the source code.
+' Nothing is inferred. Each entity cites the file that proves it.
+' ============================================================
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam ArrowColor #2E5496
+skinparam linetype ortho
+skinparam class {
+  BackgroundColor #EAF0FA
+  BorderColor #2E5496
+  FontColor #1F3864
+  AttributeFontColor #333333
+}
+skinparam package {
+  BackgroundColor #F7F9FC
+  BorderColor #9DB2D0
+}
+
+title TestPilot - Entity Relationship Diagram (derived from source code)
+
+package "A. Relational Store - Supabase" {
+
+  entity "users" as users #D6E4F7 {
+    id : <type not set in code>
+    --
+    name
+    email
+    password  (bcrypt hash)
+    --
+    .. evidence ..
+    services/auth_service.py
+    insert: name, email, password
+    select: id, name, email
+  }
+}
+
+package "B. File Store - apps/GRU (one pair per test run)" {
+
+  entity "webpages/<report_id>.html" as page #E9F5E9 {
+    <b>filename stem = report_id</b> <<PK>>
+    --
+    content : raw page HTML (utf-8)
+    --
+    .. evidence ..
+    services/gru_data_service.py
+    WEBPAGES_DIR / f"{report.report_id}.html"
+  }
+
+  entity "testresults/<report_id>.json" as result #E9F5E9 {
+    <b>report_id</b> : str <<PK>>
+    --
+    url : str
+    status : str
+    score : int
+    generated_script : str
+    logs : str | null
+    --
+    .. evidence ..
+    gru_data_service.py -> report.model_dump_json()
+    schemas/report_schema.py :: RunTestsResponse
+    verified against a stored .json file
+  }
+
+  entity "summary  (embedded object)" as summary #F3FAF3 {
+    total : int
+    passed : int
+    failed : int
+    error : int
+    skipped : int
+    --
+    schemas/report_schema.py :: RunSummary
+  }
+
+  entity "tests[]  (embedded array)" as tests #F3FAF3 {
+    name : str
+    outcome : str
+    message : str
+    details : str | null
+    --
+    schemas/report_schema.py :: TestResult
+  }
+
+  entity "issues[]  (embedded array)" as issues #F3FAF3 {
+    title : str
+    severity : str
+    description : str
+    details : str | null
+    --
+    schemas/issue_schema.py :: Issue
+    severity from report_service._SEVERITY
+    failed -> high, error -> high, skipped -> low
+  }
+}
+
+package "C. Model Artifacts - apps/GRU/model" {
+
+  entity "gru_score_model.pt" as weights #FFF3E0 {
+    torch state_dict of GRUScorePredictor
+    --
+    train.py: torch.save(model.state_dict(), ...)
+    written only when val_loss improves
+  }
+
+  entity "vocab.json" as vocab #FFF3E0 {
+    token_to_idx : dict[str, int]
+    --
+    dataset.py :: Vocab.to_json()
+    train.py writes it beside the weights
+  }
+}
+
+' ---------- Relationships proven by code ----------
+page   ||--|| result  : "same report_id\n(load_pairs matches by filename stem)"
+result ||--|| summary : "contains"
+result ||--o{ tests   : "contains"
+result ||--o{ issues  : "contains"
+result }o--|| vocab   : "many results train"
+result }o--|| weights : "many results train"
+
+@enduml

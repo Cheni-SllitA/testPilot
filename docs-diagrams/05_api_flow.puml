@@ -1,0 +1,79 @@
+@startuml TestPilot_API_Flow
+' ============================================================
+' TestPilot - API Flow Diagram
+' ============================================================
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam ArrowColor #2E5496
+skinparam rectangle {
+  BackgroundColor #EAF0FA
+  BorderColor #2E5496
+  FontColor #1F3864
+}
+
+title TestPilot - API Endpoint Flow
+
+rectangle "Chrome Extension Client\nbaseURL http://localhost:8000" as Client #FFFFFF
+
+package "FastAPI Application (main.py)" {
+
+  rectangle "CORS Middleware\nallow_origins: localhost:5173,\nchrome-extension://<id>\nexpose: X-Test-Report,\nContent-Disposition" as CORS #FFF3E0
+
+  package "/api/auth  (auth_service.router)" {
+    rectangle "**POST /api/auth/register**\nBody: RegisterUser\n{name, email, password}\n--\n200 {message, user}\n400 Email already exists" as R1
+    rectangle "**POST /api/auth/login**\nBody: LoginUser\n{email, password}\n--\n200 {message, user,\naccess_token, token_type}\n401 Invalid email / password" as R2
+  }
+
+  package "/api/ai  (ai_routes.router)" {
+    rectangle "**POST /api/ai/generate**\nBody: AIRequest\n{prompt, url, title, html}\n--\n200 text/html report\n+ header X-Test-Report\n+ Content-Disposition attachment\n413 Input too large\n422 Empty script" as R3
+  }
+
+  rectangle "**GET /**\n200 {message: API running}" as R0
+}
+
+package "Internal Call Chain of POST /api/ai/generate" {
+  rectangle "1. llm_service.generate_ai_response\n   clean_html -> Groq -> strip_code_fences" as S1
+  rectangle "2. playwright_runner.run_test_script\n   subprocess pytest, 120s timeout,\n   scrubbed env, temp workdir" as S2
+  rectangle "3. report_service.build_run_response\n   map outcomes to Issue, compute score" as S3
+  rectangle "4. report_service.persist_report\n   (no-op placeholder)" as S4
+  rectangle "5. gru_data_service.save_gru_sample\n   write html + json to apps/GRU" as S5
+  rectangle "6. report_service.render_report_html\n   build downloadable HTML" as S6
+}
+
+package "External Dependencies" {
+  rectangle "Groq API\nmodel: openai/gpt-oss-120b\nmax_completion_tokens: 2200" as Groq #E8F5E9
+  rectangle "Supabase REST\ntable: users" as Supa #E8F5E9
+  rectangle "Target URL\nvia --base-url" as Target #E8F5E9
+}
+
+Client --> CORS
+CORS --> R0
+CORS --> R1
+CORS --> R2
+CORS --> R3
+
+R1 --> Supa : insert (bcrypt hashed)
+R2 --> Supa : select by email
+
+R3 --> S1
+S1 --> Groq
+S1 --> S2 : generated script
+S2 --> Target
+S2 --> S3 : run_result dict
+S3 --> S4
+S3 --> S5
+S3 --> S6
+S6 --> Client : HTML body + JSON header
+
+note bottom of S4
+  Stub. Reports are not yet
+  written to the database.
+end note
+
+note bottom of R2
+  Returns the literal string "token"
+  as access_token. JWT issuing and
+  verification are not yet implemented.
+end note
+
+@enduml

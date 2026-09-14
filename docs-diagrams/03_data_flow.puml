@@ -1,0 +1,100 @@
+@startuml TestPilot_DFD
+' ============================================================
+' TestPilot - Data Flow Diagram (Level 0 and Level 1)
+' ============================================================
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam ArrowColor #2E5496
+skinparam rectangle {
+  BackgroundColor #EAF0FA
+  BorderColor #2E5496
+  FontColor #1F3864
+}
+skinparam database {
+  BackgroundColor #FFF3E0
+  BorderColor #C77700
+}
+
+title TestPilot - Data Flow Diagram
+
+' ---------- LEVEL 0 (Context Diagram) ----------
+package "Level 0 - Context Diagram" {
+  rectangle "Tester" as L0_User #FFFFFF
+  rectangle "0\nTestPilot\nSystem" as L0_Sys #D6E4F7
+  rectangle "Groq LLM API" as L0_LLM #FFFFFF
+  rectangle "Target Web Page" as L0_Page #FFFFFF
+  rectangle "Supabase" as L0_DB #FFFFFF
+
+  L0_User --> L0_Sys : credentials, prompt
+  L0_Sys --> L0_User : score, issues, HTML report
+  L0_Sys --> L0_LLM : title + cleaned HTML
+  L0_LLM --> L0_Sys : generated pytest script
+  L0_Sys --> L0_Page : browser interactions
+  L0_Page --> L0_Sys : page HTML, responses
+  L0_Sys --> L0_DB : user record
+  L0_DB --> L0_Sys : stored user
+}
+
+' ---------- LEVEL 1 ----------
+package "Level 1 - Process Decomposition" {
+
+  rectangle "Tester" as User #FFFFFF
+  rectangle "Target Web Page" as Page #FFFFFF
+  rectangle "Groq LLM API" as LLM #FFFFFF
+
+  rectangle "1.0\nAuthenticate\nUser" as P1
+  rectangle "2.0\nCapture Page\nContent" as P2
+  rectangle "3.0\nClean and\nGenerate Script" as P3
+  rectangle "4.0\nExecute Test\nScript" as P4
+  rectangle "5.0\nBuild Report\nand Score" as P5
+  rectangle "6.0\nRender and\nDeliver Report" as P6
+  rectangle "7.0\nSave Training\nSample" as P7
+  rectangle "8.0\nTrain GRU\nModel" as P8
+  rectangle "9.0\nPredict Score\n(planned)" as P9 #FFE9E9
+
+  database "D1 | users\n(Supabase)" as D1
+  database "D2 | webpages/\n<report_id>.html" as D2
+  database "D3 | testresults/\n<report_id>.json" as D3
+  database "D4 | model/\ngru_score_model.pt + vocab.json" as D4
+
+  User --> P1 : email, password
+  P1 --> D1 : hashed credentials
+  D1 --> P1 : user record
+  P1 --> User : auth token
+
+  User --> P2 : run request
+  P2 --> Page : GET_PAGE_HTML
+  Page --> P2 : html, url, title
+  P2 --> P3 : raw html, title
+  User --> P3 : prompt
+
+  P3 --> LLM : system prompt + cleaned html
+  LLM --> P3 : python test script
+  P3 --> P4 : generated script, base_url
+
+  P4 --> Page : pytest + Playwright actions
+  Page --> P4 : page state, assertions
+  P4 --> P5 : run result (summary, tests, logs)
+
+  P5 --> P6 : RunTestsResponse
+  P5 --> P7 : report + original html
+  P6 --> User : HTML report file + X-Test-Report header
+
+  P7 --> D2 : page html
+  P7 --> D3 : report json
+
+  D2 --> P8 : token sequences
+  D3 --> P8 : score labels
+  P8 --> D4 : trained weights + vocab
+
+  D4 --> P9 : model, vocab
+  P3 ..> P9 #red;line.dashed : cleaned html
+  P9 ..> User #red;line.dashed : predicted score
+
+  note bottom of P9
+    Process 9.0 is designed but not yet
+    implemented in the running system.
+  end note
+}
+
+@enduml

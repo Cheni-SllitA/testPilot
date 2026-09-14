@@ -40,8 +40,18 @@ def _short_message(message: str, limit: int = 500) -> str:
 # separately (as `details`) for anyone who wants the technical version.
 
 _TIMEOUT_RE = re.compile(r"(Locator|Page)\.(\w+):\s*Timeout (\d+)ms exceeded")
-_LOCATOR_RE = re.compile(r'locator\("([^"]+)"\)')
-_STRICT_RE = re.compile(r"strict mode violation.*resolved to (\d+) elements")
+# Captures BOTH the offending locator and the match count. Playwright writes:
+#   strict mode violation: get_by_role("button", name="Login") resolved to 2 elements:
+_STRICT_RE = re.compile(r"strict mode violation:?\s*(.+?)\s+resolved to (\d+) elements")
+# The call log's "waiting for <locator>" line names the locator that actually
+# failed. Anchored to a locator call so it can't capture prose such as
+# "waiting for element to be visible, enabled and stable".
+_WAITING_FOR_RE = re.compile(
+    r"waiting for ((?:locator|get_by_\w+|frame_locator)\(.+?)$", re.MULTILINE
+)
+# Last resort. Matches a whole locator expression rather than just the string
+# inside it, so the message shows what was actually used.
+_LOCATOR_RE = re.compile(r"((?:locator|get_by_\w+)\([^)]*\))")
 _TEXT_RE = re.compile(r"expected to have text[^'\"]*['\"](.*?)['\"]")
 _TITLE_RE = re.compile(r"title expected to be ['\"](.*?)['\"]", re.IGNORECASE)
 _ACTUAL_RE = re.compile(r"Actual value:\s*(.+)")
@@ -63,15 +73,34 @@ def _extract_exception_text(raw: str) -> str:
     return "\n".join(lines).strip()
 
 
+def _failing_locator(text: str, limit: int = 120) -> str | None:
+    """Name the locator Playwright was actually acting on.
+
+    Order matters. When a locator is ambiguous Playwright lists the matches it
+    found and suggests a narrower locator for each one ('aka locator("form")
+    .get_by_role(...)'). A bare search would latch onto the first of those
+    suggestions and name the wrong element, so the places that name the FAILING
+    locator - the strict-mode line and the call log - are consulted first.
+    """
+    for pattern in (_STRICT_RE, _WAITING_FOR_RE, _LOCATOR_RE):
+        if m := pattern.search(text):
+            found = m.group(1).strip().rstrip(":")
+            return found[:limit] + " …" if len(found) > limit else found
+    return None
+
+
 def _humanize(raw: str) -> str:
     """Best-effort plain-English summary of a failure. Falls back gracefully."""
     if not raw:
         return "Test failed."
 
     e_text = _extract_exception_text(raw) or raw
-    locator_match = _LOCATOR_RE.search(e_text) or _LOCATOR_RE.search(raw)
-    locator = locator_match.group(1) if locator_match else None
-    elem = f'"{locator}"' if locator else "The element"
+    locator = _failing_locator(e_text) or _failing_locator(raw)
+    # Locator expressions carry their own quotes, so don't add another pair.
+    # Two spellings of the fallback so it reads correctly in either position;
+    # capitalising `locator` itself would corrupt code like get_by_label("Email").
+    elem = locator or "the element"
+    elem_cap = locator or "The element"
 
     if m := _TIMEOUT_RE.search(e_text):
         target, action, ms = m.group(1), m.group(2), int(m.group(3))
@@ -87,9 +116,11 @@ def _humanize(raw: str) -> str:
         )
 
     if m := _STRICT_RE.search(e_text):
+        # group(2) is the count; group(1) already fed `elem` via _failing_locator.
         return (
-            f"The test expected exactly one {elem}, but found {m.group(1)} matching elements on the page. "
-            "The page markup may have duplicate elements, or the selector needs to be more specific."
+            f"{m.group(2)} different elements on the page matched {elem}, so the test could not "
+            "tell which one to act on. This usually means several elements share the same "
+            "visible text, label, or accessible name."
         )
 
     if m := _TEXT_RE.search(e_text):
@@ -97,8 +128,8 @@ def _humanize(raw: str) -> str:
         actual_m = _ACTUAL_RE.search(raw)
         actual = actual_m.group(1).strip() if actual_m else None
         if actual:
-            return f'{elem} text didn\'t match. Expected "{expected}", but the page showed "{actual}".'
-        return f'{elem} text didn\'t match the expected value "{expected}".'
+            return f'{elem_cap} text didn\'t match. Expected "{expected}", but the page showed "{actual}".'
+        return f'{elem_cap} text didn\'t match the expected value "{expected}".'
 
     if m := _TITLE_RE.search(e_text):
         expected = m.group(1)
@@ -109,16 +140,16 @@ def _humanize(raw: str) -> str:
         return f'The page title didn\'t match the expected value "{expected}".'
 
     if "expected to be visible" in e_text:
-        return f"{elem} was not visible on the page — it may not exist, or is hidden."
+        return f"{elem_cap} was not visible on the page — it may not exist, or is hidden."
 
     if "expected to be hidden" in e_text:
-        return f"{elem} was expected to be hidden, but it was visible."
+        return f"{elem_cap} was expected to be hidden, but it was visible."
 
     if "expected to be enabled" in e_text:
-        return f"{elem} was expected to be clickable, but it was disabled."
+        return f"{elem_cap} was expected to be clickable, but it was disabled."
 
     if "expected to be checked" in e_text:
-        return f"{elem} was expected to be checked, but it wasn't."
+        return f"{elem_cap} was expected to be checked, but it wasn't."
 
     if m := _MODULE_RE.search(e_text):
         return f"The generated test script tried to use a Python package that isn't installed: '{m.group(1)}'."
