@@ -1,0 +1,24 @@
+{
+  "report_id": "57f8834f-5616-4984-911f-b5047138c53a",
+  "url": "https://example.com",
+  "status": "completed",
+  "score": 100,
+  "summary": {
+    "total": 1,
+    "passed": 1,
+    "failed": 0,
+    "error": 0,
+    "skipped": 0
+  },
+  "issues": [],
+  "tests": [
+    {
+      "name": "test_page_heading_example_domain[chromium]",
+      "outcome": "passed",
+      "message": "",
+      "details": null
+    }
+  ],
+  "generated_script": "from playwright.sync_api import Page, expect\n\ndef test_page_heading_example_domain(page: Page, base_url: str):\n    page.goto(base_url)\n    heading = page.get_by_role(\"heading\", name=\"Example Domain\")\n    expect(heading).to_be_visible()",
+  "logs": ".                                                                        [100%]\n1 passed in 14.99s"
+}

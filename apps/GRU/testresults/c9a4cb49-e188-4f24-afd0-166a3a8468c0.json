@@ -1,0 +1,36 @@
+{
+  "report_id": "c9a4cb49-e188-4f24-afd0-166a3a8468c0",
+  "url": "http://localhost:5173/",
+  "status": "completed",
+  "score": 100,
+  "summary": {
+    "total": 3,
+    "passed": 3,
+    "failed": 0,
+    "error": 0,
+    "skipped": 0
+  },
+  "issues": [],
+  "tests": [
+    {
+      "name": "test_heading_and_search_box_visible[chromium]",
+      "outcome": "passed",
+      "message": "",
+      "details": null
+    },
+    {
+      "name": "test_search_for_banana_shows_product_link[chromium]",
+      "outcome": "passed",
+      "message": "",
+      "details": null
+    },
+    {
+      "name": "test_select_dried_fruits_category_changes_value[chromium]",
+      "outcome": "passed",
+      "message": "",
+      "details": null
+    }
+  ],
+  "generated_script": "from playwright.sync_api import Page, expect\n\ndef test_heading_and_search_box_visible(page: Page, base_url: str):\n    page.goto(base_url)\n    heading = page.get_by_role(\"heading\", name=\"Dried Food Products\", level=1)\n    expect(heading).to_be_visible()\n    search_input = page.get_by_placeholder(\"Search products...\")\n    expect(search_input).to_be_visible()\n\ndef test_search_for_banana_shows_product_link(page: Page, base_url: str):\n    page.goto(base_url)\n    search_input = page.get_by_placeholder(\"Search products...\")\n    expect(search_input).to_be_visible()\n    search_input.fill(\"Banana\")\n    # Assuming results update automatically; wait for the product link to appear\n    product_link = page.get_by_role(\"link\", name=\"Banana Chips\")\n    expect(product_link).to_be_visible()\n\ndef test_select_dried_fruits_category_changes_value(page: Page, base_url: str):\n    page.goto(base_url)\n    category_select = page.locator(\"select\")\n    expect(category_select).to_be_visible()\n    # Select the option with label \"Dried Fruits\"\n    category_select.select_option(label=\"Dried Fruits\")\n    expect(category_select).to_have_value(\"f2971a8c-2d29-4959-8be2-4cb67e0d7583\")",
+  "logs": "...                                                                      [100%]\n3 passed in 28.87s"
+}
